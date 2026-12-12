@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 태그 푸시 시 Release 생성용
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build
+        run: dotnet build CruiserNav.csproj -c Release
+
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          jq --arg v "$VERSION" '.version_number = $v' manifest.json > m.tmp && mv m.tmp manifest.json
+
+      - name: Package for Thunderstore
+        run: |
+          mkdir -p package/BepInEx/plugins/CruiserNav
+          cp bin/Release/netstandard2.1/CruiserNav.dll package/BepInEx/plugins/CruiserNav/
+          cp routes.txt package/BepInEx/plugins/CruiserNav/
+          cp manifest.json icon.png README.md package/
+          cd package && zip -r ../CruiserNav-thunderstore.zip .
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CruiserNav-thunderstore
+          path: CruiserNav-thunderstore.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CruiserNav-thunderstore.zip
+          generate_release_notes: true
