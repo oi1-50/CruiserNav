@@ -1,0 +1,7 @@
+{
+  "name": "CruiserNav",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/oi1-50/CruiserNav",
+  "description": "Shows hand-drawn Cruiser routes on the ground: red arrows to the main entrance, blue to the fire exit, green circle at the destination.",
+  "dependencies": ["BepInEx-BepInExPack-5.4.2100"]
+}
