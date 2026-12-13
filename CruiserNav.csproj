@@ -5,7 +5,6 @@
     <RootNamespace>CruiserNav</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <!-- 게임이 없는 GitHub 서버에서도 빌드되도록 게임 라이브러리를 NuGet에서 받음 -->
     <RestoreAdditionalProjectSources>https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
 
