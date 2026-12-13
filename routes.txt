@@ -1,6 +1,3 @@
-# CruiserNav 경로 데이터 (지도 이미지 픽셀 좌표)
-# ship/main = 지도에서 우주선, 정문 위치 (게임 좌표와 맞추는 기준점)
-
 [Experimentation]
 ship=597,580
 main=168,575
