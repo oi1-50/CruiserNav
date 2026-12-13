@@ -17,7 +17,7 @@ namespace CruiserNav
         private float timer;
         private int groundMask;
 
-        // 착륙할 때마다 한 번만 계산하는 월드 좌표 경로
+
         private string cachedLevel;
         private List<Vector3> worldMain, worldFire;
 
@@ -53,10 +53,7 @@ namespace CruiserNav
             if (Plugin.ShowFireExits.Value && worldFire != null) DrawFromNearest(worldFire, pos, FireColor);
         }
 
-        // ---------- 지도 픽셀 → 게임 좌표 변환 ----------
-        // 지도의 '우주선'과 '정문' 두 점을 게임 속 실제 위치에 맞춰
-        // 크기·회전·이동(닮음 변환)을 구한다. 좌우 반전 여부는
-        // 후문 경로 끝이 실제 비상구에 더 가까운 쪽으로 자동 선택.
+     
         private void BuildWorldRoutes(string level)
         {
             worldMain = worldFire = null;
