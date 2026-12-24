@@ -7,16 +7,15 @@ namespace CruiserNav
 {
     public class CruiserNavigator : MonoBehaviour
     {
-        private static readonly Color MainColor = new Color(1f, 0.05f, 0.05f);  // 정문: 빨강
-        private static readonly Color FireColor = new Color(0.1f, 0.3f, 1f);    // 후문: 파랑
-        private static readonly Color GoalColor = new Color(0.1f, 1f, 0.2f);    // 도착지: 초록
-        private const float GroundLift = 0.15f;
+        private static readonly Color MainColor = new Color(1f, 0.05f, 0.05f);  
+        private static readonly Color FireColor = new Color(0.1f, 0.3f, 1f);    
+        private static readonly Color GoalColor = new Color(0.1f, 1f, 0.2f);    
+        private const float GroundLift = 0.3f;
 
         private readonly List<GameObject> drawn = new List<GameObject>();
         private readonly Dictionary<Color, Material> mats = new Dictionary<Color, Material>();
         private float timer;
         private int groundMask;
-
 
         private string cachedLevel;
         private List<Vector3> worldMain, worldFire;
@@ -31,29 +30,40 @@ namespace CruiserNav
             Refresh();
         }
 
+        private float lastDrawTime;
+
         private void Refresh()
         {
-            Clear();
+
+            if (!TryDraw() && Time.time - lastDrawTime > 1f) Clear();
+        }
+
+        private bool TryDraw()
+        {
             var round = StartOfRound.Instance;
-            if (round == null || !round.shipHasLanded || round.currentLevel == null) { cachedLevel = null; return; }
+            if (round == null || !round.shipHasLanded || round.currentLevel == null) { cachedLevel = null; return false; }
 
             var player = GameNetworkManager.Instance != null ? GameNetworkManager.Instance.localPlayerController : null;
-            if (player == null || player.isInsideFactory) return;
+            if (player == null || player.isInsideFactory) return false;
 
             var cruiser = FindObjectOfType<VehicleController>();
-            if (cruiser == null) return;
-            if (Plugin.OnlyWhileDriving.Value && !cruiser.localPlayerInControl) return;
+            if (cruiser == null) return false;
+            if (Plugin.OnlyWhileDriving.Value && !cruiser.localPlayerInControl) return false;
 
             string level = round.currentLevel.PlanetName;
             if (cachedLevel != level) { BuildWorldRoutes(level); cachedLevel = level; }
-            if (worldMain == null) return; // 이 행성 경로 데이터 없음
+            if (worldMain == null) return false;
+	
+	
 
+            Clear();
             Vector3 pos = cruiser.transform.position;
             DrawFromNearest(worldMain, pos, MainColor);
             if (Plugin.ShowFireExits.Value && worldFire != null) DrawFromNearest(worldFire, pos, FireColor);
+            lastDrawTime = Time.time;
+            return true;
         }
 
-     
         private void BuildWorldRoutes(string level)
         {
             worldMain = worldFire = null;
@@ -77,46 +87,69 @@ namespace CruiserNav
             }
 
             float refY = ship.position.y;
-            worldMain = ToWorld(data.MainRoute, data, shipW, mainW, mirror, refY);
-            worldMain.Add(Ground(main.transform.position, refY)); // 끝점은 실제 정문에 맞춤
+
+
+
+            var mainPts = data.MainRoute.Select(p => Map(p, data, shipW, mainW, mirror)).ToList();
+            mainPts.Add(Flat(main.transform.position));
+            worldMain = BuildRoute(mainPts, refY);
 
             if (data.FireRoute.Count > 0)
             {
-                worldFire = ToWorld(data.FireRoute, data, shipW, mainW, mirror, refY);
+                var firePts = data.FireRoute.Select(p => Map(p, data, shipW, mainW, mirror)).ToList();
                 if (fires.Count > 0)
                 {
-                    Vector3 end = worldFire[worldFire.Count - 1];
-                    Vector3 nearest = fires.OrderBy(f => Vector3.Distance(Flat3(f), Flat3(end))).First();
-                    if (Vector2.Distance(Flat(nearest), Flat(end)) < 25f) worldFire.Add(Ground(nearest, refY));
+                    Vector2 end = firePts[firePts.Count - 1];
+                    Vector3 nearest = fires.OrderBy(f => Vector2.Distance(Flat(f), end)).First();
+                    if (Vector2.Distance(Flat(nearest), end) < 25f) firePts.Add(Flat(nearest));
                 }
+                worldFire = BuildRoute(firePts, refY);
             }
             Plugin.Log.LogInfo($"{level}: 경로 변환 완료 (mirror={mirror})");
         }
 
         private static Vector2 Map(Vector2 px, MapRoute d, Vector2 shipW, Vector2 mainW, bool mirror)
         {
-            // 이미지 y축은 아래로 증가 → 기본은 뒤집어서 사용
+
             Vector2 P(Vector2 v) => mirror ? v : new Vector2(v.x, -v.y);
             Vector2 sp = P(d.Ship), mp = P(d.Main), p = P(px);
             Vector2 a = CDiv(mainW - shipW, mp - sp);   // 크기+회전
             return CMul(a, p - sp) + shipW;
         }
 
-        private List<Vector3> ToWorld(List<Vector2> pts, MapRoute d, Vector2 s, Vector2 m, bool mirror, float refY)
+
+        private List<Vector3> BuildRoute(List<Vector2> pts, float refY)
         {
-            var list = new List<Vector3>();
-            foreach (var p in pts)
+            const float step = 1.5f;
+            var dense = new List<Vector2>();
+            for (int i = 0; i < pts.Count - 1; i++)
             {
-                Vector2 w = Map(p, d, s, m, mirror);
-                list.Add(Ground(new Vector3(w.x, refY, w.y), refY));
+                Vector2 a = pts[i], b = pts[i + 1];
+                int n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / step));
+                for (int k = 0; k < n; k++) dense.Add(Vector2.Lerp(a, b, (float)k / n));
+            }
+            dense.Add(pts[pts.Count - 1]);
+
+
+            var ys = new List<float>();
+            float y = refY;
+            foreach (var p in dense) { y = GroundY(p, y); ys.Add(y); }
+
+       
+            var list = new List<Vector3>();
+            for (int i = 0; i < dense.Count; i++)
+            {
+                float top = ys[i];
+                if (i > 0) top = Mathf.Max(top, ys[i - 1]);
+                if (i < ys.Count - 1) top = Mathf.Max(top, ys[i + 1]);
+                list.Add(new Vector3(dense[i].x, top + GroundLift, dense[i].y));
             }
             return list;
         }
 
-        // ---------- 그리기 ----------
         private void DrawFromNearest(List<Vector3> route, Vector3 pos, Color color)
         {
-            // 트럭에서 가장 가까운 경로 지점부터 끝까지만 표시
+
             int bestSeg = 0; float bestD = float.MaxValue; Vector3 bestP = route[0];
             for (int i = 0; i < route.Count - 1; i++)
             {
@@ -197,13 +230,23 @@ namespace CruiserNav
             return mats[c] = m;
         }
 
-        // ---------- 유틸 ----------
-        private Vector3 Ground(Vector3 p, float refY)
+        private float GroundY(Vector2 p, float prevY)
         {
-            var origin = new Vector3(p.x, refY + 80f, p.z);
-            if (Physics.Raycast(origin, Vector3.down, out var hit, 200f, groundMask, QueryTriggerInteraction.Ignore))
-                return hit.point + Vector3.up * GroundLift;
-            return new Vector3(p.x, p.y + GroundLift, p.z);
+            if (Cast(p, prevY + 4f, 14f, out float y)) return y;
+            if (Cast(p, prevY + 25f, 50f, out y) && Mathf.Abs(y - prevY) < 8f) return y;
+            return prevY;
+        }
+
+        private bool Cast(Vector2 p, float fromY, float dist, out float y)
+        {
+            if (Physics.Raycast(new Vector3(p.x, fromY, p.y), Vector3.down, out var hit, dist, groundMask, QueryTriggerInteraction.Ignore)
+                && hit.normal.y > 0.3f)   
+            {
+                y = hit.point.y;
+                return true;
+            }
+            y = 0f;
+            return false;
         }
 
         private static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
