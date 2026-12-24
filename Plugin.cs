@@ -34,6 +34,7 @@ namespace CruiserNav
 
             RouteDatabase.Load(Path.GetDirectoryName(Info.Location));
 
+            // 씬 전환 시 파괴되지 않도록 별도 오브젝트에 부착
             var go = new GameObject("CruiserNav");
             go.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(go);
