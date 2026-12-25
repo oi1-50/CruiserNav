@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace CruiserNav
 {
-    /// <summary>지도 이미지 위에 그린 경로(픽셀 좌표)</summary>
+
     public class MapRoute
     {
         public string Moon;
@@ -28,7 +28,6 @@ namespace CruiserNav
             Plugin.Log.LogInfo($"경로 {routes.Count}개 로드 ({(File.Exists(file) ? "routes.txt" : "기본값")})");
         }
 
-        /// <summary>"41 Experimentation" 같은 행성 이름으로 경로 찾기</summary>
         public static MapRoute Find(string planetName)
         {
             if (string.IsNullOrEmpty(planetName)) return null;
