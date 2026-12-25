@@ -2,7 +2,6 @@ namespace CruiserNav
 {
     internal static class DefaultRoutes
     {
-        // routes.txt가 플러그인 폴더에 없을 때 쓰는 기본값
         public const string Text = @"# CruiserNav 경로 데이터 (지도 이미지 픽셀 좌표)
 # ship/main = 지도에서 우주선, 정문 위치 (게임 좌표와 맞추는 기준점)
 
