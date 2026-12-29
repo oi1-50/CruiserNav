@@ -12,7 +12,7 @@ namespace CruiserNav
     {
         public const string GUID = "oi1-50.cruisernav";
         public const string NAME = "CruiserNav";
-        public const string VERSION = "1.0.0";
+        public const string VERSION = "1.0.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> ShowArrows;
